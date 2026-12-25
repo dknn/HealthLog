@@ -1,19 +1,32 @@
 // Installation, offline-understøttelse og opdatering.
 
-export function setupInstall(button) {
+export function setupInstall(button, showMessage) {
   let installPrompt = null;
 
   window.addEventListener('beforeinstallprompt', event => {
     event.preventDefault();
     installPrompt = event;
+    button.textContent = 'Installér';
+    button.disabled = false;
     button.hidden = false;
   });
-  button.addEventListener('click', () => {
-    installPrompt?.prompt();
-    installPrompt = null;
-    button.hidden = true;
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    installPrompt.prompt();
+    const { outcome } = await installPrompt.userChoice;
+    if (outcome === 'accepted') {
+      button.textContent = 'Installerer…';
+      showMessage('Installerer. Det kan tage op til et minut.');
+    } else {
+      // En prompt kan kun bruges én gang. Chrome sender selv en ny, når det er muligt.
+      button.hidden = true;
+      showMessage('Ikke installeret. Du kan også bruge Chromes menu ⋮');
+    }
   });
-  window.addEventListener('appinstalled', () => { button.hidden = true; });
+  window.addEventListener('appinstalled', () => {
+    button.hidden = true;
+    showMessage('Installeret. Find HealthLog blandt dine apps.');
+  });
 }
 
 export async function setupUpdates(bar, button) {

@@ -412,5 +412,5 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
 renderForm();
 setTimeToNow();
 reload();
-setupInstall($('install-button'));
+setupInstall($('install-button'), showToast);
 setupUpdates($('update-bar'), $('update-button')).catch(error => console.warn('Offline-understøttelse er ikke aktiv', error));
