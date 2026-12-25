@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- Appen må kun hente fra sit eget domæne, så data ikke kan sendes andre steder hen. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="theme-color" content="#0f766e">
+  <meta name="robots" content="noindex">
+  <meta name="description" content="Din personlige helbredslog. Data bliver på din egen enhed.">
+  <title>HealthLog</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+  <script src="vendor/chart.umd.js" defer></script>
+  <script src="js/app.js" type="module"></script>
+</head>
+<body>
+  <div class="app">
+    <header class="app-header">
+      <img src="icons/icon.svg" alt="" width="36" height="36">
+      <div>
+        <h1>HealthLog</h1>
+        <p>Data bliver på din enhed</p>
+      </div>
+      <button type="button" id="install-button" class="button small" hidden>Installér</button>
+    </header>
+
+    <div id="update-bar" class="bar" hidden>
+      <p>En ny version er klar</p>
+      <button type="button" id="update-button" class="button small">Opdatér</button>
+    </div>
+
+    <div id="backup-bar" class="bar warning" hidden>
+      <p id="backup-bar-text"></p>
+      <button type="button" id="quick-backup-button" class="button small">Gem backup</button>
+    </div>
+
+    <main>
+      <section id="tab-registrer">
+        <h2 class="visually-hidden">Registrér</h2>
+
+        <div class="card">
+          <h3 id="score-heading">Hvor ondt har du i maven?</h3>
+          <div id="score-grid" class="score-grid" role="group" aria-labelledby="score-heading"></div>
+          <div class="score-help" aria-live="polite">
+            <strong id="score-title"></strong>
+            <p id="score-description"></p>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 id="tags-heading">Tags <small>(valgfri)</small></h3>
+          <div id="tag-buttons" class="chips" role="group" aria-labelledby="tags-heading"></div>
+        </div>
+
+        <div class="card">
+          <div class="row">
+            <label for="entry-time">Tidspunkt</label>
+            <button type="button" id="now-button" class="link-button">Nu</button>
+          </div>
+          <input type="datetime-local" id="entry-time">
+          <label for="entry-note">Note <small>(valgfri)</small></label>
+          <textarea id="entry-note" rows="2" placeholder="Fx hvad du spiste, eller om noget hjalp"></textarea>
+        </div>
+
+        <button type="button" id="save-button" class="button wide">Gem registrering</button>
+      </section>
+
+      <section id="tab-statistik" hidden>
+        <h2 class="visually-hidden">Statistik</h2>
+
+        <dl class="stats">
+          <div class="card"><dt>Registreringer</dt><dd id="stat-count"></dd></div>
+          <div class="card"><dt>Gennemsnit</dt><dd id="stat-average"></dd></div>
+          <div class="card"><dt>Højeste score</dt><dd id="stat-max"></dd></div>
+          <div class="card"><dt>Dage med ≥ 5</dt><dd id="stat-high-days"></dd></div>
+        </dl>
+
+        <div class="card">
+          <div class="row">
+            <h3>Udvikling</h3>
+            <div class="segmented" role="group" aria-label="Periode">
+              <button type="button" data-range="7" aria-pressed="true">7 dage</button>
+              <button type="button" data-range="14" aria-pressed="false">14 dage</button>
+            </div>
+          </div>
+          <div class="chart"><canvas id="pain-chart" role="img" aria-label="Daglig gennemsnits- og maks-score"></canvas></div>
+        </div>
+
+        <div class="card">
+          <h3>Tidspunkt på dagen</h3>
+          <div id="time-of-day" class="meters"></div>
+        </div>
+
+        <div class="card">
+          <h3>Hyppigste tags ved score ≥ 4</h3>
+          <div id="top-tags" class="meters"></div>
+        </div>
+      </section>
+
+      <section id="tab-historik" hidden>
+        <h2 class="visually-hidden">Historik og backup</h2>
+
+        <div class="card">
+          <div class="row">
+            <h3>Backup</h3>
+            <small id="last-backup"></small>
+          </div>
+          <button type="button" id="backup-button" class="button wide">Gem backup</button>
+          <div class="button-pair">
+            <button type="button" id="import-button" class="button secondary">Gendan backup</button>
+            <button type="button" id="csv-button" class="button secondary">Eksportér CSV</button>
+          </div>
+          <!-- Ingen accept: Android gråtoner ellers ofte gyldige filer fra Drev. Indholdet valideres i stedet. -->
+          <input type="file" id="import-file" aria-label="Vælg backupfil" hidden>
+          <p class="hint">Vælg fx Drev i delemenuen. CSV er til regneark og kan ikke gendannes.</p>
+        </div>
+
+        <div class="row">
+          <h3>Historik</h3>
+          <small id="history-count"></small>
+        </div>
+        <ul id="history-list" class="history"></ul>
+        <button type="button" id="clear-button" class="link-button danger">Slet alle data</button>
+      </section>
+    </main>
+
+    <nav aria-label="Hovedmenu">
+      <a href="#registrer">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Registrér
+      </a>
+      <a href="#statistik">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-6M12 20V4M19 20v-9"/></svg>Statistik
+      </a>
+      <a href="#historik">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>Historik
+      </a>
+    </nav>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+  </div>
+
+  <dialog id="dialog" aria-labelledby="dialog-title">
+    <h3 id="dialog-title"></h3>
+    <p id="dialog-text"></p>
+    <div id="dialog-actions"></div>
+  </dialog>
+</body>
+</html>

@@ -1,0 +1,23 @@
+{
+  "id": "./",
+  "name": "HealthLog",
+  "short_name": "HealthLog",
+  "description": "Din personlige helbredslog. Data bliver på din egen enhed.",
+  "lang": "da",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f766e",
+  "theme_color": "#0f766e",
+  "categories": ["health", "lifestyle"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Statistik", "url": "./#statistik", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Historik og backup", "short_name": "Historik", "url": "./#historik", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}
