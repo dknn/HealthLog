@@ -12,6 +12,10 @@ export function createEntry({ timestamp, score, tags, note }) {
   return { id: newId(), timestamp, score, tags, note };
 }
 
+export function updateEntry(entries, id, changes) {
+  return sortEntries(entries.map(entry => (entry.id === id ? { ...entry, ...changes } : entry)));
+}
+
 export function sortEntries(entries) {
   return [...entries].sort(byNewest);
 }
@@ -42,18 +46,28 @@ export function parseEntries(value) {
   return sortEntries(entries);
 }
 
+/** Findes samme id allerede, beholdes enhedens version, så en gammel backup ikke fortryder en rettelse. */
 export function mergeEntries(existing, imported) {
   const keys = new Set(existing.map(duplicateKey));
   const ids = new Set(existing.map(entry => entry.id));
-  const added = imported
-    .filter(entry => !keys.has(duplicateKey(entry)))
-    .map(entry => (ids.has(entry.id) ? { ...entry, id: newId() } : entry));
+  const added = imported.filter(entry => !ids.has(entry.id) && !keys.has(duplicateKey(entry)));
   return { entries: sortEntries([...existing, ...added]), addedCount: added.length };
 }
 
 export function dayKey(date) {
   const pad = n => String(n).padStart(2, '0');
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/** Lokal tid i det format, som et datetime-local-felt bruger. */
+export function toInputValue(date) {
+  return `${dayKey(date)}T${date.toTimeString().slice(0, 5)}`;
+}
+
+/** Feltet har kun minutter, så et uændret tidspunkt beholdes præcist. */
+export function editedTimestamp(original, inputValue) {
+  const isUnchanged = !inputValue || inputValue === toInputValue(new Date(original));
+  return isUnchanged ? original : new Date(inputValue).toISOString();
 }
 
 export function summarize(entries) {

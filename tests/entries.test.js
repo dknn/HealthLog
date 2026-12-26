@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import {
-  dailyScores, dayKey, formatNumber, mergeEntries, parseEntries,
-  sortEntries, summarize, timeOfDay, toCsv, topTags
+  dailyScores, dayKey, editedTimestamp, formatNumber, mergeEntries, parseEntries,
+  sortEntries, summarize, timeOfDay, toCsv, topTags, updateEntry
 } from '../js/entries.js';
 
 /** Lokal tid, så testene giver samme resultat i alle tidszoner. */
@@ -58,6 +58,35 @@ describe('mergeEntries', () => {
     const { entries, addedCount } = mergeEntries([entry('a', 1, 1)], [entry('b', 1, 1)]);
     assert.deepEqual(ids(entries), ['a']);
     assert.equal(addedCount, 0);
+  });
+
+  test('beholder enhedens rettede version, når en ældre backup flettes ind', () => {
+    const edited = entry('a', 1, 8);
+    const { entries, addedCount } = mergeEntries([edited], [entry('a', 1, 3)]);
+    assert.deepEqual(entries, [edited]);
+    assert.equal(addedCount, 0);
+  });
+});
+
+describe('redigering', () => {
+  test('updateEntry ændrer kun den valgte registrering og sorterer igen', () => {
+    const entries = [entry('b', 2, 2), entry('a', 1, 1)];
+    const changes = { timestamp: at(3), score: 7, tags: ['Stress'], note: 'Rettet' };
+    assert.deepEqual(updateEntry(entries, 'a', changes), [{ id: 'a', ...changes }, entry('b', 2, 2)]);
+    assert.deepEqual(entries[1], entry('a', 1, 1));
+  });
+
+  test('editedTimestamp bevarer sekunder, når tidspunktet ikke er ændret', () => {
+    const original = new Date(2026, 0, 1, 8, 30, 45, 123).toISOString();
+    assert.equal(editedTimestamp(original, '2026-01-01T08:30'), original);
+  });
+
+  test('editedTimestamp bevarer tidspunktet, når feltet er tomt', () => {
+    assert.equal(editedTimestamp(at(1), ''), at(1));
+  });
+
+  test('editedTimestamp bruger et nyt tidspunkt', () => {
+    assert.equal(editedTimestamp(at(1), '2026-01-02T09:15'), at(2, 9, 15));
   });
 });
 

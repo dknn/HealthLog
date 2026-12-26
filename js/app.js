@@ -1,6 +1,6 @@
 import {
-  createEntry, dailyScores, dayKey, formatNumber, mergeEntries, parseEntries,
-  sortEntries, summarize, timeOfDay, toCsv, topTags
+  createEntry, dailyScores, dayKey, editedTimestamp, formatNumber, mergeEntries, parseEntries,
+  sortEntries, summarize, timeOfDay, toCsv, toInputValue, topTags, updateEntry
 } from './entries.js';
 import { ENTRIES_KEY, loadBackupStatus, loadEntries, saveBackupStatus, saveEntries } from './storage.js';
 import { requestPersistentStorage, setupInstall, setupUpdates } from './pwa.js';
@@ -28,6 +28,7 @@ let backupStatus = loadBackupStatus();
 let selectedScore = null;
 let selectedTags = new Set();
 let timeWasEdited = false;
+let editingId = null;
 let chartDays = 7;
 let chart = null;
 let toastTimer = null;
@@ -139,11 +140,38 @@ function updateForm() {
     : [`${selectedScore} – ${SCORES[selectedScore][0]}`, SCORES[selectedScore][1]];
   $('score-title').textContent = title;
   $('score-description').textContent = description;
+
+  const isEditing = editingId !== null;
+  $('edit-bar').hidden = !isEditing;
+  $('save-button').textContent = isEditing ? 'Gem ændringer' : 'Gem registrering';
+}
+
+function resetForm() {
+  editingId = null;
+  selectedScore = null;
+  selectedTags = new Set();
+  $('entry-note').value = '';
+  setTimeToNow();
+  updateForm();
+}
+
+function startEditing(entry) {
+  editingId = entry.id;
+  selectedScore = entry.score;
+  selectedTags = new Set(entry.tags);
+  $('entry-note').value = entry.note;
+  $('entry-time').value = toInputValue(new Date(entry.timestamp));
+  updateForm();
+  location.hash = '#registrer';
+}
+
+function cancelEditing() {
+  resetForm();
+  location.hash = '#historik';
 }
 
 function setTimeToNow() {
-  const now = new Date();
-  $('entry-time').value = `${dayKey(now)}T${now.toTimeString().slice(0, 5)}`;
+  $('entry-time').value = toInputValue(new Date());
   timeWasEdited = false;
 }
 
@@ -153,21 +181,17 @@ function handleSave() {
     return;
   }
   const time = $('entry-time').value;
-  const entry = createEntry({
-    timestamp: (time ? new Date(time) : new Date()).toISOString(),
-    score: selectedScore,
-    tags: [...selectedTags],
-    note: $('entry-note').value.trim()
-  });
-  if (!commit(sortEntries([entry, ...entries]), withChanges(1))) return;
+  const values = { score: selectedScore, tags: [...selectedTags], note: $('entry-note').value.trim() };
+  const original = entries.find(entry => entry.id === editingId);
+  const newEntries = original
+    ? updateEntry(entries, original.id, { ...values, timestamp: editedTimestamp(original.timestamp, time) })
+    : sortEntries([createEntry({ ...values, timestamp: (time ? new Date(time) : new Date()).toISOString() }), ...entries]);
+  if (!commit(newEntries, withChanges(1))) return;
 
   requestPersistentStorage();
-  selectedScore = null;
-  selectedTags = new Set();
-  $('entry-note').value = '';
-  setTimeToNow();
-  updateForm();
-  showToast('Registrering gemt');
+  resetForm();
+  if (original) location.hash = '#historik';
+  showToast(original ? 'Ændringer gemt' : 'Registrering gemt');
 }
 
 // ---------- Statistik ----------
@@ -248,11 +272,14 @@ function createHistoryItem(entry) {
   if (entry.tags.length) details.append(createElement('p', { text: entry.tags.join(' · ') }));
   if (entry.note) details.append(createElement('div', { text: entry.note }));
 
+  const editButton = createButton('Redigér', 'link-button', () => startEditing(entry));
+  editButton.setAttribute('aria-label', `Redigér registrering fra ${day} kl. ${time}`);
   const deleteButton = createButton('Slet', 'link-button danger', () => handleDelete(entry.id));
   deleteButton.setAttribute('aria-label', `Slet registrering fra ${day} kl. ${time}`);
 
   return createElement('li', {},
-    createElement('div', { className: `score ${levelClass(entry.score)}`, text: String(entry.score) }), details, deleteButton);
+    createElement('div', { className: `score ${levelClass(entry.score)}`, text: String(entry.score) }), details,
+    createElement('div', { className: 'actions' }, editButton, deleteButton));
 }
 
 function renderHistory() {
@@ -358,6 +385,9 @@ function currentTab() {
 }
 
 function render() {
+  // Registreringen kan være slettet eller erstattet, mens den blev redigeret.
+  if (editingId !== null && !entries.some(entry => entry.id === editingId)) resetForm();
+
   const activeTab = currentTab();
   for (const tab of TABS) $(`tab-${tab}`).hidden = tab !== activeTab;
   for (const link of document.querySelectorAll('nav a')) {
@@ -378,11 +408,12 @@ function reload() {
 
 function handleResume() {
   if (document.hidden) return;
-  if (!timeWasEdited) setTimeToNow();
+  if (!timeWasEdited && editingId === null) setTimeToNow();
   render();
 }
 
 $('save-button').addEventListener('click', handleSave);
+$('cancel-edit-button').addEventListener('click', cancelEditing);
 $('now-button').addEventListener('click', setTimeToNow);
 $('entry-time').addEventListener('input', () => { timeWasEdited = true; });
 $('backup-button').addEventListener('click', handleBackup);
