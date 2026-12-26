@@ -158,7 +158,8 @@ function resetForm() {
 }
 
 async function startEditing(entry) {
-  const hasDraft = editingEntry !== null || selectedScore !== null || selectedTags.size > 0 || $('entry-note').value.trim() !== '';
+  const hasDraft = editingEntry !== null || timeWasEdited || selectedScore !== null
+    || selectedTags.size > 0 || $('entry-note').value.trim() !== '';
   if (hasDraft && !await ask('Kassér det påbegyndte?', 'Formularen indeholder noget, der ikke er gemt.',
     [{ label: 'Kassér og redigér', value: 'discard', style: 'danger' }])) return;
 
@@ -191,15 +192,18 @@ function handleSave() {
     return;
   }
   const time = $('entry-time').value;
-  if (new Date(time) > new Date()) {
+  const original = editingEntry;
+  const timestamp = original
+    ? editedTimestamp(original.timestamp, time)
+    : (time ? new Date(time) : new Date()).toISOString();
+  if (new Date(timestamp) > new Date()) {
     showToast('Tidspunktet kan ikke ligge i fremtiden');
     return;
   }
-  const values = { score: selectedScore, tags: [...selectedTags], note: $('entry-note').value.trim() };
-  const original = editingEntry;
+  const values = { timestamp, score: selectedScore, tags: [...selectedTags], note: $('entry-note').value.trim() };
   const newEntries = original
-    ? updateEntry(entries, original.id, { ...values, timestamp: editedTimestamp(original.timestamp, time) })
-    : sortEntries([createEntry({ ...values, timestamp: (time ? new Date(time) : new Date()).toISOString() }), ...entries]);
+    ? updateEntry(entries, original.id, values)
+    : sortEntries([createEntry(values), ...entries]);
   if (!commit(newEntries, withChanges(1))) return;
 
   requestPersistentStorage();
