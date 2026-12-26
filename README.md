@@ -19,6 +19,14 @@ python3 -m http.server 8000
 
 Åbn <http://localhost:8000>. Appen virker ikke, hvis `index.html` åbnes direkte som fil.
 
+## Kør tests
+
+```
+npm test
+```
+
+Kræver Node.js 22 eller nyere, men ingen `npm install`. GitHub kører også testene ved hvert pull request.
+
 ## Ved ændringer
 
 - Hæv `VERSION` i `sw.js` ved hver udgivelse. Brugeren får så beskeden "En ny version er klar".
@@ -33,4 +41,5 @@ python3 -m http.server 8000
 | `js/storage.js` | Læsning og skrivning i `localStorage` |
 | `js/pwa.js` | Installation og opdatering |
 | `sw.js` | Offline-cache |
+| `tests/` | Automatiske tests af `entries.js` og `storage.js` |
 | `vendor/chart.umd.js` | Chart.js 4.4.1 |

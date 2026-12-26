@@ -165,6 +165,9 @@ input, textarea {
 }
 textarea { resize: vertical; }
 
+/* Redigering */
+.edit-bar { grid-template-columns: 1fr auto; align-items: center; }
+
 /* Score */
 .level-mild { --level: var(--mild); --level-strong: var(--mild-strong); }
 .level-moderate { --level: var(--moderate); --level-strong: var(--moderate-strong); }
@@ -233,6 +236,7 @@ textarea { resize: vertical; }
   font-weight: 700;
 }
 .history .details { min-width: 0; font-size: .9rem; overflow-wrap: anywhere; }
+.history .actions { display: grid; justify-items: end; }
 .history .details p { color: var(--text-muted); }
 .empty { color: var(--text-muted); }
 

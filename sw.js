@@ -1,5 +1,5 @@
 // Hæv VERSION ved hver udgivelse. Ellers får installerede apps ikke ændringerne.
-const VERSION = '4';
+const VERSION = '5';
 const CACHE_PREFIX = 'healthlog-';
 const CACHE = CACHE_PREFIX + VERSION;
 
