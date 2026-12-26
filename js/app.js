@@ -2,7 +2,7 @@ import {
   createEntry, dailyScores, dayKey, editedTimestamp, formatNumber, mergeEntries, parseEntries,
   sortEntries, summarize, timeOfDay, toCsv, toInputValue, topTags, updateEntry
 } from './entries.js';
-import { ENTRIES_KEY, loadBackupStatus, loadEntries, saveBackupStatus, saveEntries } from './storage.js';
+import { BACKUP_KEY, ENTRIES_KEY, loadBackupStatus, loadEntries, saveBackupStatus, saveEntries } from './storage.js';
 import { requestPersistentStorage, setupInstall, setupUpdates } from './pwa.js';
 
 const TABS = ['registrer', 'statistik', 'historik'];
@@ -49,6 +49,8 @@ function createButton(text, className, onClick) {
   button.addEventListener('click', onClick);
   return button;
 }
+
+const countEntries = count => `${count} ${count === 1 ? 'registrering' : 'registreringer'}`;
 
 function levelClass(score) {
   if (score <= 2) return 'level-mild';
@@ -155,7 +157,11 @@ function resetForm() {
   updateForm();
 }
 
-function startEditing(entry) {
+async function startEditing(entry) {
+  const hasDraft = editingEntry !== null || selectedScore !== null || selectedTags.size > 0 || $('entry-note').value.trim() !== '';
+  if (hasDraft && !await ask('Kassér det påbegyndte?', 'Formularen indeholder noget, der ikke er gemt.',
+    [{ label: 'Kassér og redigér', value: 'discard', style: 'danger' }])) return;
+
   editingEntry = entry;
   selectedScore = entry.score;
   selectedTags = new Set(entry.tags);
@@ -175,12 +181,20 @@ function setTimeToNow() {
   timeWasEdited = false;
 }
 
+function refreshTime() {
+  if (!timeWasEdited && editingEntry === null) setTimeToNow();
+}
+
 function handleSave() {
   if (selectedScore === null) {
     showToast('Vælg først en score fra 0 til 10');
     return;
   }
   const time = $('entry-time').value;
+  if (new Date(time) > new Date()) {
+    showToast('Tidspunktet kan ikke ligge i fremtiden');
+    return;
+  }
   const values = { score: selectedScore, tags: [...selectedTags], note: $('entry-note').value.trim() };
   const original = editingEntry;
   const newEntries = original
@@ -283,7 +297,7 @@ function createHistoryItem(entry) {
 }
 
 function renderHistory() {
-  $('history-count').textContent = `${entries.length} ${entries.length === 1 ? 'registrering' : 'registreringer'}`;
+  $('history-count').textContent = countEntries(entries.length);
   $('clear-button').hidden = entries.length === 0;
   $('history-list').replaceChildren(...(entries.length
     ? entries.map(createHistoryItem)
@@ -297,7 +311,7 @@ async function handleDelete(id) {
 }
 
 async function handleClear() {
-  const answer = await ask('Slet alle data?', `${entries.length} registreringer fjernes permanent. Gem en backup først, hvis du vil beholde dem.`,
+  const answer = await ask('Slet alle data?', `${countEntries(entries.length)} fjernes permanent. Gem en backup først, hvis du vil beholde dem.`,
     [{ label: 'Slet alt', value: 'delete', style: 'danger' }]);
   if (answer && commit([], { ...backupStatus, unsavedChanges: 0 })) showToast('Alle data er slettet');
 }
@@ -363,17 +377,17 @@ async function handleImport(event) {
   }
 
   // Uden lokale data er der intet at vælge imellem.
-  const mode = entries.length === 0 ? 'replace' : await ask('Gendan backup', `Filen indeholder ${imported.length} registreringer.`, [
+  const mode = entries.length === 0 ? 'replace' : await ask('Gendan backup', `Filen indeholder ${countEntries(imported.length)}.`, [
     { label: 'Flet med eksisterende', value: 'merge' },
     { label: 'Erstat alt på enheden', value: 'replace', style: 'danger' }
   ]);
 
   if (mode === 'replace' && commit(imported, backedUpNow())) {
-    showToast(`${imported.length} registreringer gendannet`);
+    showToast(`${countEntries(imported.length)} gendannet`);
   }
   if (mode === 'merge') {
     const merged = mergeEntries(entries, imported);
-    if (commit(merged.entries, withChanges(merged.addedCount))) showToast(`${merged.addedCount} nye registreringer tilføjet`);
+    if (commit(merged.entries, withChanges(merged.addedCount))) showToast(`${countEntries(merged.addedCount)} tilføjet`);
   }
 }
 
@@ -413,7 +427,7 @@ function reload() {
 
 function handleResume() {
   if (document.hidden) return;
-  if (!timeWasEdited && editingEntry === null) setTimeToNow();
+  refreshTime();
   render();
 }
 
@@ -438,10 +452,11 @@ for (const button of rangeButtons) {
 }
 
 window.addEventListener('hashchange', () => {
+  refreshTime();
   render();
   document.querySelector('main').scrollTop = 0;
 });
-window.addEventListener('storage', event => { if (event.key === ENTRIES_KEY) reload(); });
+window.addEventListener('storage', event => { if ([ENTRIES_KEY, BACKUP_KEY].includes(event.key)) reload(); });
 document.addEventListener('visibilitychange', handleResume);
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
 

@@ -125,13 +125,16 @@ export function topTags(entries, minimumScore = 4) {
   return [...counts].map(([tag, count]) => ({ tag, count })).sort((a, b) => b.count - a.count);
 }
 
+/** Excel læser fx "-lidt ondt" som en formel. En apostrof foran gør det til tekst. */
+const asText = value => (/^[=+\-@\t\r]/.test(value) ? `'${value}` : value);
+
 /** Semikolon og BOM, så dansk Excel åbner filen korrekt. */
 export function toCsv(entries) {
   const quote = value => `"${String(value).replaceAll('"', '""')}"`;
   const rows = entries.map(entry => {
     const date = new Date(entry.timestamp);
     const time = date.toLocaleTimeString('da-DK', { hour: '2-digit', minute: '2-digit' });
-    return [dayKey(date), time, entry.score, entry.tags.join(', '), entry.note];
+    return [dayKey(date), time, entry.score, asText(entry.tags.join(', ')), asText(entry.note)];
   });
   const lines = [['Dato', 'Tidspunkt', 'Score', 'Tags', 'Note'], ...rows].map(row => row.map(quote).join(';'));
   return `\uFEFF${lines.join('\r\n')}`;
