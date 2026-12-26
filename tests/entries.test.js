@@ -139,3 +139,8 @@ test('toCsv har BOM, semikolon og escapede anførselstegn', () => {
   assert.equal(csv, '\uFEFF"Dato";"Tidspunkt";"Score";"Tags";"Note"\r\n'
     + '"2026-01-01";"08.30";"7";"Stress, Kvalme";"Spiste ""is""; meget"');
 });
+
+test('toCsv forhindrer, at regneark læser noter som formler', () => {
+  const rows = toCsv(['-lidt ondt', '+kaffe', '=1+1', '@hjemme', 'a-b'].map(note => entry('a', 1, 7, { note }))).split('\r\n').slice(1);
+  assert.deepEqual(rows.map(row => row.split(';').at(-1)), ['"\'-lidt ondt"', '"\'+kaffe"', '"\'=1+1"', '"\'@hjemme"', '"a-b"']);
+});

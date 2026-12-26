@@ -1,7 +1,7 @@
 import { parseEntries } from './entries.js';
 
 export const ENTRIES_KEY = 'healthlog_entries_v1';
-const BACKUP_KEY = 'healthlog_backup_meta_v1';
+export const BACKUP_KEY = 'healthlog_backup_meta_v1';
 
 /** Ulæselige data lægges til side, så næste gem ikke overskriver dem. */
 export function loadEntries() {

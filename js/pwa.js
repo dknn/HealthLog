@@ -44,7 +44,9 @@ export async function setupUpdates(bar, button) {
   });
   button.addEventListener('click', () => {
     navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true });
-    registration.waiting?.postMessage('skip-waiting');
+    // Er versionen allerede aktiveret fra en anden fane, mangler siden kun at blive genindlæst.
+    if (registration.waiting) registration.waiting.postMessage('skip-waiting');
+    else location.reload();
   });
   // En installeret app kan ligge åben i dagevis, så tjek igen når den hentes frem.
   document.addEventListener('visibilitychange', () => {
