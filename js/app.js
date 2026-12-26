@@ -369,6 +369,8 @@ async function handleImport(event) {
   ]);
 
   if (mode === 'replace' && commit(imported, backedUpNow())) {
+    // En igangværende redigering bygger på de gamle data og ville overskrive de gendannede.
+    if (editingId !== null) resetForm();
     showToast(`${imported.length} registreringer gendannet`);
   }
   if (mode === 'merge') {
