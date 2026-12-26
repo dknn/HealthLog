@@ -28,7 +28,7 @@ let backupStatus = loadBackupStatus();
 let selectedScore = null;
 let selectedTags = new Set();
 let timeWasEdited = false;
-let editingId = null;
+let editingEntry = null;
 let chartDays = 7;
 let chart = null;
 let toastTimer = null;
@@ -141,13 +141,13 @@ function updateForm() {
   $('score-title').textContent = title;
   $('score-description').textContent = description;
 
-  const isEditing = editingId !== null;
+  const isEditing = editingEntry !== null;
   $('edit-bar').hidden = !isEditing;
   $('save-button').textContent = isEditing ? 'Gem ændringer' : 'Gem registrering';
 }
 
 function resetForm() {
-  editingId = null;
+  editingEntry = null;
   selectedScore = null;
   selectedTags = new Set();
   $('entry-note').value = '';
@@ -156,7 +156,7 @@ function resetForm() {
 }
 
 function startEditing(entry) {
-  editingId = entry.id;
+  editingEntry = entry;
   selectedScore = entry.score;
   selectedTags = new Set(entry.tags);
   $('entry-note').value = entry.note;
@@ -182,7 +182,7 @@ function handleSave() {
   }
   const time = $('entry-time').value;
   const values = { score: selectedScore, tags: [...selectedTags], note: $('entry-note').value.trim() };
-  const original = entries.find(entry => entry.id === editingId);
+  const original = editingEntry;
   const newEntries = original
     ? updateEntry(entries, original.id, { ...values, timestamp: editedTimestamp(original.timestamp, time) })
     : sortEntries([createEntry({ ...values, timestamp: (time ? new Date(time) : new Date()).toISOString() }), ...entries]);
@@ -369,8 +369,6 @@ async function handleImport(event) {
   ]);
 
   if (mode === 'replace' && commit(imported, backedUpNow())) {
-    // En igangværende redigering bygger på de gamle data og ville overskrive de gendannede.
-    if (editingId !== null) resetForm();
     showToast(`${imported.length} registreringer gendannet`);
   }
   if (mode === 'merge') {
@@ -386,9 +384,14 @@ function currentTab() {
   return TABS.includes(tab) ? tab : TABS[0];
 }
 
+function isUnchanged(entry) {
+  const current = entries.find(({ id }) => id === entry.id);
+  return JSON.stringify(current) === JSON.stringify(entry);
+}
+
 function render() {
-  // Registreringen kan være slettet eller erstattet, mens den blev redigeret.
-  if (editingId !== null && !entries.some(entry => entry.id === editingId)) resetForm();
+  // Er registreringen slettet, gendannet eller ændret i en anden fane, må formularen ikke overskrive den.
+  if (editingEntry !== null && !isUnchanged(editingEntry)) resetForm();
 
   const activeTab = currentTab();
   for (const tab of TABS) $(`tab-${tab}`).hidden = tab !== activeTab;
@@ -410,7 +413,7 @@ function reload() {
 
 function handleResume() {
   if (document.hidden) return;
-  if (!timeWasEdited && editingId === null) setTimeToNow();
+  if (!timeWasEdited && editingEntry === null) setTimeToNow();
   render();
 }
 
